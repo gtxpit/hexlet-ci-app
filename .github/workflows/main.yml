@@ -83,6 +83,6 @@ jobs:
         run: |
           response=$(curl -fsS http://127.0.0.1:3000)
           echo "Response: $response"
-          test "$response" = "wrong"
+          test "$response" = "ready"
       - name: Stop server
         cancel: server
