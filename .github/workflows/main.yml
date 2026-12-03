@@ -1,4 +1,3 @@
-# yaml-language-server: $schema=
 name: CI
 on:
   push:
@@ -86,5 +85,4 @@ jobs:
           echo "Response: $response"
           test "$response" = "wrong"
       - name: Stop server
-        if: always()
         cancel: server
