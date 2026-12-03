@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=
 name: CI
 on:
   push:
@@ -58,3 +59,32 @@ jobs:
         run: mise run lint
       - name: Wait for tests
         wait: tests
+
+  server-demo:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Setup mise
+        uses: jdx/mise-action@v2.4.4
+      - name: Start server
+        id: server
+        background: true
+        run: mise run serve-demo
+      - name: Wait for server
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000 > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Check response
+        run: |
+          response=$(curl -fsS http://127.0.0.1:3000)
+          echo "Response: $response"
+          test "$response" = "wrong"
+      - name: Stop server
+        if: always()
+        cancel: server
