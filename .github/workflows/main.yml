@@ -52,13 +52,41 @@ jobs:
 
   test:
     runs-on: ubuntu-26.04
+    outputs:
+      report-name: ${{ steps.report-meta.outputs.report-name }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v2.4.4
+      - name: Set report metadata
+        id: report-meta
+        run: echo "report-name=test-report" >> "$GITHUB_OUTPUT"
       - run: mise run setup
       - run: mise run test
+      - name: Upload test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.report-meta.outputs.report-name }}
+          path: reports/test-results.xml
+          retention-days: 7
+          if-no-files-found: error
       - if: ${{ failure() }}
         run: echo 'A check failed. Open the first failed step and inspect its log.'
+
+  inspect-report:
+    runs-on: ubuntu-26.04
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    steps:
+      - name: Download test report
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.test.outputs.report-name }}
+          path: received-report
+      - name: Verify non-empty XML
+        run: |
+          test -s received-report/test-results.xml
+          cat received-report/test-results.xml
 
   verify:
     name: CI result
