@@ -7,10 +7,13 @@ on:
     branches:
       - main
   workflow_dispatch:
+
 permissions:
   contents: read
+
 env:
   CHECK_LABEL: training
+
 jobs:
   inspect:
     runs-on: ubuntu-26.04
@@ -51,22 +54,27 @@ jobs:
       - run: mise run lint
 
   test:
-    runs-on: ubuntu-26.04
-    outputs:
-      report-name: ${{ steps.report-meta.outputs.report-name }}
+    name: test (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: ubuntu-24.04
+          - os: ubuntu-26.04
+            label: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v2.4.4
-      - name: Set report metadata
-        id: report-meta
-        run: echo "report-name=test-report" >> "$GITHUB_OUTPUT"
       - run: mise run setup
       - run: mise run test
-      - name: Upload test report
+      - name: Upload test report (${{ matrix.label }})
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: ${{ steps.report-meta.outputs.report-name }}
+          name: test-report-${{ matrix.label }}
           path: reports/test-results.xml
           retention-days: 7
           if-no-files-found: error
@@ -78,15 +86,17 @@ jobs:
     needs: test
     if: ${{ !cancelled() && needs.test.result != 'skipped' }}
     steps:
-      - name: Download test report
+      - name: Download test reports
         uses: actions/download-artifact@v4.3.0
         with:
-          name: ${{ needs.test.outputs.report-name }}
-          path: received-report
+          pattern: test-report-*
+          path: received-reports
       - name: Verify non-empty XML
         run: |
-          test -s received-report/test-results.xml
-          cat received-report/test-results.xml
+          ls received-reports
+          test -s received-reports/test-report-ubuntu-24.04/test-results.xml
+          test -s received-reports/test-report-ubuntu-26.04/test-results.xml
+          echo "Both XML files are non-empty"
 
   verify:
     name: CI result
